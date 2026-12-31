@@ -127,11 +127,11 @@ Direct3D 11 WARP에서 Adam 한 명을 한 패스로 그리며 중복 설정을 
 
 ### 컴퓨트 셰이더의 GPU 자원 관리
 
-행 방향 IFFT 결과를 저장할 때는 `IFFT_Result` 텍스처를 쓰기용 뷰(UAV)로 연결합니다. 바로 다음 전치 패스에서는 같은 텍스처를 읽기용 뷰(SRV)로 연결합니다. 두 뷰가 같은 영역을 동시에 가리키지 않도록 이전 패스에서 사용한 슬롯을 먼저 비웠습니다.
+행 방향 IFFT에서 `IFFT_Result`에 쓴 값을 바로 다음 전치 패스에서 읽습니다. 그래서 이 텍스처에 쓰기용 뷰(UAV)와 읽기용 뷰(SRV)를 하나씩 만들어 뒀습니다. 행 방향 IFFT의 `Dispatch`를 호출한 뒤 `u0`에 연결한 UAV의 바인딩을 해제하고, 전치 패스를 시작할 때 `t0`에 SRV를 연결합니다.
 
-`ComputeShader`는 상수 버퍼와 SRV, UAV를 슬롯별로 관리합니다. `Dispatch`를 호출하기 전에 `SetPass`에서 자원을 연결하고, 호출한 뒤에는 `ClearPass`에서 사용한 슬롯에 `nullptr`을 지정해 바인딩을 해제합니다.
+자원을 연결하고 해제하는 코드는 `ComputeShader`에 모았습니다. `Dispatch` 호출 전에 `SetPass`에서 상수 버퍼와 SRV, UAV를 슬롯별로 연결하고, 호출 후에는 `ClearPass`에서 사용한 슬롯에 `nullptr`을 지정합니다.
 
-[IFFT 출력과 전치 입력](Framework/Environment/Ocean/OceanScape.cpp#L400-L412) | [슬롯별 바인딩과 해제](Framework/Renders/Shader/ComputeShader.cpp#L99-L154)
+[두 뷰 생성](Framework/Renders/RWTexture2DArray.cpp#L114-L164) | [IFFT 출력과 전치 입력](Framework/Environment/Ocean/OceanScape.cpp#L400-L412) | [슬롯별 바인딩과 해제](Framework/Renders/Shader/ComputeShader.cpp#L99-L154)
 
 ## 03. 기타 렌더링 기술
 
