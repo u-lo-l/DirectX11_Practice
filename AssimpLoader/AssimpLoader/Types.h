@@ -1,7 +1,5 @@
 ﻿#pragma once
 #include "Pch.h"
-#include "Model/ModelAnimation.h"
-
 
 struct MaterialData
 {
@@ -11,11 +9,19 @@ struct MaterialData
 	Color Ambient;
 	Color Diffuse;
 	Color Specular;
-	Color Emissive;
+	float Metallic;
+	float Roughness;
+	bool Transparent;
+	
+	string NormalFileName;
+	
+	string DiffuseFileName;
+	string SpecularFileName;
+	string ShininessFileName;
 
-	vector<string> DiffuseFiles;
-	vector<string> SpecularFiles;
-	vector<string> NormalFiles;
+	string AlbedoFileName;
+	string MetallicFileName;
+	string RoughnessFileName;
 
 	void CollectTexturePaths(const aiMaterial * Material, aiTextureType InTextureType);
 };
@@ -33,7 +39,7 @@ struct BoneData
 
 struct MeshData
 {
-	using VertexType = ModelVertex;
+	using VertexType = VertexSkeletalMesh;
 	
 	string Name;
 

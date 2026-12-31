@@ -12,12 +12,14 @@ CrossQuad::CrossQuad()
 	ShaderTypeFlag |= static_cast<UINT>(::ShaderType::VertexShader);
 	ShaderTypeFlag |= static_cast<UINT>(::ShaderType::PixelShader);
 	ShaderTypeFlag |= static_cast<UINT>(::ShaderType::GeometryShader);
-	CrossQuadShader = new ShaderType(ShaderName, ShaderTypeFlag);
-	CHECK(SUCCEEDED(CrossQuadShader->CreateRasterizerState_Solid_NoCull()));
-	CHECK(SUCCEEDED(CrossQuadShader->CreateBlendState_AlphaBlendCoverage()));
-	CHECK(SUCCEEDED(CrossQuadShader->CreateDepthStencilState_Default()));
+
+	// TODO : 
+	// CrossQuadShader = new ShaderType(ShaderName, ShaderTypeFlag);
+	// CHECK(SUCCEEDED(CrossQuadShader->CreateRasterizerState_Solid_NoCull()));
+	// CHECK(SUCCEEDED(CrossQuadShader->CreateBlendState_AlphaBlendCoverage()));
+	// CHECK(SUCCEEDED(CrossQuadShader->CreateDepthStencilState_Default()));
 	GS_ViewProjectionBuffer = new ConstantBuffer(
-		(UINT)::ShaderType::GeometryShader,
+		ShaderType::GeometryShader,
 		GS_ViewProjection,
 		nullptr,
 		"ViewProjection",
@@ -49,7 +51,8 @@ void CrossQuad::Tick()
 
 void CrossQuad::Render() const
 {
-	Context::Get()->GetViewProjectionCBuffer()->BindToGPU();
+	//TODO : RenderThread 위한 구조로 변경
+	// Context::Get()->GetViewProjectionCBuffer()->BindToGPU();
 	GS_ViewProjectionBuffer->BindToGPU();
 	VBuffer->BindToGPU();
 	WorldTF->BindToGPU();

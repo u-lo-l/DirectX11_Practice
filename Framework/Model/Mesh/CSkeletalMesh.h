@@ -2,35 +2,29 @@
 #include "CBone.h"
 
 class CSkeletal;
-class MeshSubset;
+class SkeletalMeshSubset;
 
 //일단 No Instancing
-class CSkeletalMesh
+class CSkeletalMesh 
 {
-	using VertexType = ModelVertex;
+	using VertexType = VertexSkeletalMesh;
 public:
 	// InMeshNames : Adam/Mesh/Adam.mesh
 	explicit CSkeletalMesh(const wstring & InModelName);
 	~CSkeletalMesh();
 	void Tick();
-	void Render();
 	CSkeletal * GetSkeletal() const;
+	Transform * GetTransform() const;
 private:
-	void ReadTransform(const Json::Value::const_iterator::reference Root);
+	void ReadTransform(const Json::Value::const_iterator::reference Root) const;
 	void ReadMaterial(const Json::Value::const_iterator::reference Root);
 	void ReadSubMeshesAndBones(const Json::Value::const_iterator::reference Root);
-	static void ReadShaderName(const Json::Value & Value, Material<VertexType> * OutMatData, bool bUseAnimation = false);
-	static void ReadColor(const Json::Value & Value, Material<VertexType> * MatData);
-	static void ReadTextures(const Json::Value & Value, Material<VertexType> * MatData);
 	void ReadSubMeshes(const BinaryReader * InBinReader);
 	void ReadSkeletalData(const BinaryReader* InBinReader, vector<CBone*>& OutBones);
-	Transform * Tf;
-	map<string, Material<VertexType>*> Materials;
-	
-	// Skeleton * Skeletal;
-	CSkeletal * Skeleton; 
-	vector<MeshSubset *> MeshSubsets;
 
-	ConstantBuffer * CB_Matrix;
-	ConstantBuffer * CB_Light;
+	wstring Name;
+	Transform * Tf;
+	CSkeletal * Skeleton; 
+	vector<SkeletalMeshSubset *> MeshSubsets;
+	map<string, Material *> Materials;
 };

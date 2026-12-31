@@ -1,26 +1,6 @@
 ﻿#include "framework.h"
 #include "Texture.h"
 
-
-void Texture::SaveTextureAsFile(ID3D11Texture2D * InTexture, const wstring& FileName)
-{
-	ID3D11Device * const Device = D3D::Get()->GetDevice();
-	ID3D11DeviceContext * const DeviceContext = D3D::Get()->GetDeviceContext();
-
-	DirectX::ScratchImage Image;
-	// 내부적으로 InTexture를 Staging으로 변환한다.
-	HRESULT Hr = DirectX::CaptureTexture(Device, DeviceContext, InTexture, Image);
-	CHECK(SUCCEEDED(Hr));
-	
-	Hr = DirectX::SaveToWICFile(
-		*(Image.GetImage(0,0,0)),
-		DirectX::WIC_FLAGS_NONE,
-		DirectX::GetWICCodec(DirectX::WIC_CODEC_PNG),
-		(wstring(W_TEXTURE_PATH) + FileName + L".png").c_str()
-	);
-	CHECK(SUCCEEDED(Hr));
-}
-
 Texture::Texture( const wstring & FileName, bool bDefaultPath )
 	: SRV(nullptr), TexMeta(), FileName(FileName)
 {
@@ -98,17 +78,19 @@ Texture::~Texture()
 	SAFE_RELEASE(this->SRV);
 }
 
-void Texture::BindToGPU(UINT SlotNum, UINT InShaderType) const
+void Texture::BindToGPU(UINT SlotNum, ShaderType InShaderType) const
 {
-	if(InShaderType & static_cast<UINT>(ShaderType::VertexShader))
+	if(InShaderType & ShaderType::VertexShader)
 		D3D::Get()->GetDeviceContext()->VSSetShaderResources(SlotNum, 1, &this->SRV);
-	if(InShaderType & static_cast<UINT>(ShaderType::PixelShader))
+	if(InShaderType & ShaderType::PixelShader)
 		D3D::Get()->GetDeviceContext()->PSSetShaderResources(SlotNum, 1, &this->SRV);
-	if(InShaderType & static_cast<UINT>(ShaderType::HullShader))
+	if(InShaderType & ShaderType::HullShader)
 		D3D::Get()->GetDeviceContext()->HSSetShaderResources(SlotNum, 1, &this->SRV);
-	if(InShaderType & static_cast<UINT>(ShaderType::DomainShader))
+	if(InShaderType & ShaderType::DomainShader)
 		D3D::Get()->GetDeviceContext()->DSSetShaderResources(SlotNum, 1, &this->SRV);
-	if(InShaderType & static_cast<UINT>(ShaderType::ComputeShader))
+	if(InShaderType & ShaderType::GeometryShader)
+		D3D::Get()->GetDeviceContext()->GSSetShaderResources(SlotNum, 1, &this->SRV);
+	if(InShaderType & ShaderType::ComputeShader)
 		D3D::Get()->GetDeviceContext()->CSSetShaderResources(SlotNum, 1, &this->SRV);
 }
 
@@ -174,7 +156,7 @@ void Texture::ExtractTextureColors(vector<Color> & OutPixels) const
 void Texture::ExtractTextureColors(vector<Color>& OutPixels, const Vector2D& VertexNum) const
 {
 	OutPixels.clear();
-	OutPixels.resize(VertexNum.X * VertexNum.Y);
+	OutPixels.resize(static_cast<size_t>(VertexNum.X * VertexNum.Y));
 	const RawBuffer * RWBuffer = new RawBuffer(
 		nullptr,
 		OutPixels.size() * sizeof(Color),
@@ -189,7 +171,7 @@ void Texture::ExtractTextureColors(vector<Color>& OutPixels, const Vector2D& Ver
 		Vector2D::Zero
 	};
 	ConstantBuffer * CB_Resolution = new ConstantBuffer(
-		(UINT)ShaderType::ComputeShader,
+		ShaderType::ComputeShader,
 		0,
 		&ResolutionData,
 		"Sampling Resolution",
@@ -204,25 +186,46 @@ void Texture::ExtractTextureColors(vector<Color>& OutPixels, const Vector2D& Ver
 		to_string(ThreadDim[0]),
 		to_string(ThreadDim[1])
 	};
-	const vector<D3D_SHADER_MACRO> Defines{
-		{"THREAD_X", ThreadDimStr[0].c_str()},
-		{"THREAD_Y", ThreadDimStr[1].c_str()},
-		{nullptr, nullptr},
-	};
-	HlslComputeShader * TextureColorExtractor = new HlslComputeShader(L"ComputeShader/GetTextureData.hlsl", Defines.data());
-	TextureColorExtractor->CreateSamplerState_Linear_Clamp();
+	//TODO:
+	// const vector<D3D_SHADER_MACRO> Defines{
+	// 	{"THREAD_X", ThreadDimStr[0].c_str()},
+	// 	{"THREAD_Y", ThreadDimStr[1].c_str()},
+	// 	{nullptr, nullptr},
+	// };
+	// HlslComputeShader * TextureColorExtractor = new HlslComputeShader(L"ComputeShader/GetTextureData.hlsl", Defines.data());
+	// TextureColorExtractor->CreateSamplerState_Linear_Clamp();
 
 	CB_Resolution->BindToGPU();
-	this->BindToGPU(0, (UINT)ShaderType::ComputeShader);
+	this->BindToGPU(0, ShaderType::ComputeShader);
 	RWBuffer->BindOutputToGPU(0);
 	const uint32_t ThreadGroupX = static_cast<uint32_t>(ceil(VertexNum.X / static_cast<float>(ThreadDim[0])));
 	const uint32_t ThreadGroupY = static_cast<uint32_t>(ceil(VertexNum.Y / static_cast<float>(ThreadDim[1])));
-	TextureColorExtractor->Dispatch(ThreadGroupX, ThreadGroupY, 1);
+	//TODO:
+	// TextureColorExtractor->Dispatch(ThreadGroupX, ThreadGroupY, 1);
 	RWBuffer->GetOutputData(OutPixels.data());
 
 	SAFE_DELETE(RWBuffer);
 	SAFE_DELETE(CB_Resolution);
-	SAFE_DELETE(TextureColorExtractor);
+	// SAFE_DELETE(TextureColorExtractor);
+}
+
+void Texture::SaveTextureAsFile(const wstring& FileName) const
+{
+	ID3D11Resource* SourceResource = nullptr;
+	ID3D11Texture2D* SourceTexture = nullptr;
+
+	this->SRV->GetResource(&SourceResource);
+	if (!SourceResource)
+	{
+		return; // 리소스 얻기 실패
+	}
+	HRESULT Hr = SourceResource->QueryInterface(__uuidof(ID3D11Texture2D), (void**)&SourceTexture);
+	CHECK(SUCCEEDED(Hr));
+	
+	D3D11_TEXTURE2D_DESC TextureDesc;
+	SourceTexture->GetDesc(&TextureDesc);
+
+	Helper::SaveTextureAsFile(SourceTexture, FileName);
 }
 
 // D3DX11LoadTextureFromTexture : D3D11X.h . 더이상 권장되지 않음.

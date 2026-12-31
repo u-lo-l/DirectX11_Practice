@@ -9,7 +9,7 @@
 
 struct Vertex
 {
-	static void CreatInputLayout( vector<D3D11_INPUT_ELEMENT_DESC> & OutLayoutDescs );
+	static const vector<D3D11_INPUT_ELEMENT_DESC> & GetVertexInputLayoutElements();
 
 	Vertex()
 	: Position(0, 0, 0) {}
@@ -22,7 +22,7 @@ struct Vertex
 
 struct VertexColor
 {
-	static void CreatInputLayout( vector<D3D11_INPUT_ELEMENT_DESC> & OutLayoutDescs );
+	static const vector<D3D11_INPUT_ELEMENT_DESC> & GetVertexInputLayoutElements();
 
 	VertexColor()
 	: Position(0, 0, 0)
@@ -38,7 +38,7 @@ struct VertexColor
 
 struct VertexTexture
 {
-	static void CreatInputLayout( vector<D3D11_INPUT_ELEMENT_DESC> & OutLayoutDescs );
+	static const vector<D3D11_INPUT_ELEMENT_DESC> & GetVertexInputLayoutElements();
 
 	VertexTexture()
 		: Position(0, 0, 0)
@@ -54,7 +54,7 @@ struct VertexTexture
 
 struct VertexTextureColor
 {
-	static void CreatInputLayout( vector<D3D11_INPUT_ELEMENT_DESC> & OutLayoutDescs );
+	static const vector<D3D11_INPUT_ELEMENT_DESC> & GetVertexInputLayoutElements();
 
 	VertexTextureColor()
 		: Position(0, 0, 0)
@@ -75,7 +75,7 @@ struct VertexTextureColor
 
 struct VertexNormal
 {
-	static void CreatInputLayout( vector<D3D11_INPUT_ELEMENT_DESC> & OutLayoutDescs );
+	static const vector<D3D11_INPUT_ELEMENT_DESC> & GetVertexInputLayoutElements();
 
 	VertexNormal()
 		: Position(0, 0, 0), Normal(0, 0, 0) {}
@@ -89,7 +89,7 @@ struct VertexNormal
 
 struct VertexTextureNormal
 {
-	static void CreatInputLayout( vector<D3D11_INPUT_ELEMENT_DESC> & OutLayoutDescs );
+	static const vector<D3D11_INPUT_ELEMENT_DESC> & GetVertexInputLayoutElements();
 
 	VertexTextureNormal()
 		: Position(0, 0, 0), UV(0, 0), Normal(0, 0, 0) {}
@@ -100,12 +100,35 @@ struct VertexTextureNormal
 	Vector Normal;
 };
 
+struct VertexTerrainCell
+{
+	static const vector<D3D11_INPUT_ELEMENT_DESC> & GetVertexInputLayoutElements();
+
+	VertexTerrainCell()
+		: Position(0, 0, 0){}
+	VertexTerrainCell(const Vector& Position, const Vector2D & UV)
+		: Position(Position), UV(UV) {}
+	Vector Position;
+	Vector2D UV;
+};
+
 //---------------------------------------------------------------------------//
 
-typedef struct VertexTextureColorNormalTangentBlend
+struct VertexStaticMesh
 {
-	static void CreatInputLayout( vector<D3D11_INPUT_ELEMENT_DESC> & OutLayoutDescs );
+	static const vector<D3D11_INPUT_ELEMENT_DESC> & GetVertexInputLayoutElements();
+	Vector Position;
+	Vector2D UV;
+	Color Color;
+	Vector Normal;
+	Vector Tangent;
+};
 
+//---------------------------------------------------------------------------//
+
+struct VertexSkeletalMesh
+{
+	static const vector<D3D11_INPUT_ELEMENT_DESC> & GetVertexInputLayoutElements();
 	Vector Position;
 	Vector2D UV;
 	Color Color;
@@ -113,22 +136,37 @@ typedef struct VertexTextureColorNormalTangentBlend
 	Vector Tangent;
 	Vector4 Indices {0, };
 	Vector4 Weights {0, };
-} ModelVertex;
+};
 
 //---------------------------------------------------------------------------//
 
 struct VertexBillboard
 {
-	static void CreatInputLayout( vector<D3D11_INPUT_ELEMENT_DESC> & OutLayoutDescs );
+	static const vector<D3D11_INPUT_ELEMENT_DESC> & GetVertexInputLayoutElements();
 
 	VertexBillboard()
-		: Position(0, 0, 0), Scale(0, 0), MapIndex(0) {}
+		: Position(0, 0, 0), Scale(0, 0), MapIndex(0){}
 	VertexBillboard(const Vector& Position, const Vector2D& Scale, const UINT MapIndex)
-		: Position(Position), Scale(Scale), MapIndex(MapIndex) {}
+		: Position(Position), Scale(Scale), MapIndex(MapIndex){}
 	
 	Vector Position;
 	Vector2D Scale;
 	UINT MapIndex;
+};
+
+struct VertexFoliage
+{
+	static const vector<D3D11_INPUT_ELEMENT_DESC> & GetVertexInputLayoutElements();
+
+	VertexFoliage()
+		: Position(0, 0, 0), Scale(0, 0), MapIndex(0), Random(0) {}
+	VertexFoliage(const Vector& Position, const Vector2D& Scale, const UINT MapIndex, const float InRandom)
+		: Position(Position), Scale(Scale), MapIndex(MapIndex), Random(InRandom) {}
+	
+	Vector Position;
+	Vector2D Scale;
+	UINT MapIndex;
+	float Random;
 };
 
 //---------------------------------------------------------------------------//
@@ -136,8 +174,7 @@ struct VertexBillboard
 // Vertex For Rain, Snow, Hail
 struct VertexPrecipitation
 {
-	static void CreatInputLayout( vector<D3D11_INPUT_ELEMENT_DESC> & OutLayoutDescs );
-
+	static const vector<D3D11_INPUT_ELEMENT_DESC> & GetVertexInputLayoutElements();
 	VertexPrecipitation()
 		: Position(0, 0, 0), Scale(0, 0), Random(0,0) {}
 	VertexPrecipitation(const Vector& Position, const Vector2D& Scale, const Vector2D& Random)
@@ -151,7 +188,7 @@ struct VertexPrecipitation
 //---------------------------------------------------------------------------//
 struct VertexParticle
 {
-	static void CreatInputLayout( vector<D3D11_INPUT_ELEMENT_DESC> & OutLayoutDescs );
+	static const vector<D3D11_INPUT_ELEMENT_DESC> & GetVertexInputLayoutElements();
 	VertexParticle()
 		: Position(0, 0, 0), StartVelocity(0, 0, 0), EndVelocity(0, 0, 0), Random(0, 0, 0, 0), SpawnedTime(0.f) {}
 	VertexParticle(const Vector& InPosition, const Vector& InStartVelocity, const Vector& InEndVelocity,const Vector4& InRandom, const float InTime)

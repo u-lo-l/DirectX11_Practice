@@ -15,7 +15,7 @@ CSkeletal::CSkeletal(const vector<CBone*>& InBones)
 		OffsetMatrices[BoneIndex] = Matrix::Invert(BoneMatrix, true);
 	}
 	SB_BoneMatrices = new RWStructuredBuffer(
-		static_cast<UINT>(ShaderType::VertexShader),
+		ShaderType::VertexShader,
 		0,
 		BoneMatrices.data(),
 		BoneMatrices.size(),
@@ -77,14 +77,12 @@ const array<Matrix, CSkeletal::MAX_BONE_COUNT>& CSkeletal::GetOffsetMatrices() c
 	return OffsetMatrices;
 }
 
-void CSkeletal::BindToGPU() const
+void CSkeletal::BindToGPU(int OffsetMatrixCBRegister, int BoneMatrixSRVRegister) const
 {
 	if (!!SB_BoneMatrices)
 	{
-		array<Matrix, MAX_BONE_COUNT> AnimBoneMatrix;
-		SB_BoneMatrices->GetResult(AnimBoneMatrix.data());
-		SB_BoneMatrices->BindToGPUAsSRV(3, (UINT)ShaderType::VertexShader);
+		SB_BoneMatrices->BindToGPUAsSRV(BoneMatrixSRVRegister, ShaderType::VertexShader);
 	}
 	if (!!CB_OffsetMatrices)
-		CB_OffsetMatrices->BindToGPU();
+		CB_OffsetMatrices->BindToGPU(OffsetMatrixCBRegister);
 }

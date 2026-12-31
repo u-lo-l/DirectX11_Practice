@@ -9,7 +9,9 @@ RWTexture2DArray::RWTexture2DArray(
 )
 	: ArraySize(InCount), Width(InWidth), Height(InHeight), TextureFormat(InFormat)
 {
-	CreateOutputTextureAndUAV();
+	CreateOutputTexture();
+	CreatUAV();
+	CreatSRV();
 	CreateResultTexture();
 }
 
@@ -19,47 +21,33 @@ RWTexture2DArray::~RWTexture2DArray()
 	SAFE_RELEASE(SRV)
 }
 
-void RWTexture2DArray::BindToGPUAsUAV(UINT SlotNum) const
-{
-	if (!!UAV)
-		D3D::Get()->GetDeviceContext()->CSSetUnorderedAccessViews(
-			SlotNum,
-			1,
-			&UAV,
-			nullptr
-		);
-}
+// void RWTexture2DArray::BindToGPUAsUAV(UINT SlotNum) const
+// {
+// 	if (!!UAV)
+// 		D3D::Get()->GetDeviceContext()->CSSetUnorderedAccessViews(
+// 			SlotNum,
+// 			1,
+// 			&UAV,
+// 			nullptr
+// 		);
+// }
 
-void RWTexture2DArray::BindToGPUAsSRV(UINT SlotNum, UINT InShaderType) const
+void RWTexture2DArray::BindToGPUAsSRV(UINT SlotNum, ShaderType InShaderType) const
 {
 	if (!SRV)
 		return ;
-	if(InShaderType & static_cast<UINT>(ShaderType::VertexShader))
+	if(InShaderType & ShaderType::VertexShader)
 		D3D::Get()->GetDeviceContext()->VSSetShaderResources(SlotNum, 1, &SRV);
-	if(InShaderType & static_cast<UINT>(ShaderType::PixelShader))
+	if(InShaderType & ShaderType::PixelShader)
 		D3D::Get()->GetDeviceContext()->PSSetShaderResources(SlotNum, 1, &SRV);
-	if(InShaderType & static_cast<UINT>(ShaderType::HullShader))
+	if(InShaderType & ShaderType::HullShader)
 		D3D::Get()->GetDeviceContext()->HSSetShaderResources(SlotNum, 1, &SRV);
-	if(InShaderType & static_cast<UINT>(ShaderType::DomainShader))
+	if(InShaderType & ShaderType::DomainShader)
 		D3D::Get()->GetDeviceContext()->DSSetShaderResources(SlotNum, 1, &SRV);
-	if(InShaderType & static_cast<UINT>(ShaderType::ComputeShader))
+	if(InShaderType & ShaderType::GeometryShader)
+		D3D::Get()->GetDeviceContext()->GSSetShaderResources(SlotNum, 1, &SRV);
+	if(InShaderType & ShaderType::ComputeShader)
 		D3D::Get()->GetDeviceContext()->CSSetShaderResources(SlotNum, 1, &SRV);
-}
-
-void RWTexture2DArray::UpdateSRV()
-{
-	ID3D11Device * Device =  D3D::Get()->GetDevice();
-
-	SAFE_RELEASE(SRV);
-	D3D11_SHADER_RESOURCE_VIEW_DESC SRVDesc;
-	ZeroMemory(&SRVDesc, sizeof(SRVDesc));
-	SRVDesc.Format = TextureFormat;
-	SRVDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DARRAY;
-	SRVDesc.Texture2DArray.FirstArraySlice = 0;
-	SRVDesc.Texture2DArray.ArraySize = ArraySize;
-	SRVDesc.Texture2DArray.MipLevels = 1;
-	const HRESULT Hr = Device->CreateShaderResourceView(OutputTextureArray, &SRVDesc, &SRV);
-	CHECK(SUCCEEDED(Hr));
 }
 
 UINT RWTexture2DArray::GetWidth() const
@@ -111,24 +99,19 @@ void RWTexture2DArray::SaveOutputAsFile(const wstring& InFileName) const
 	ID3D11Device * Device=  D3D::Get()->GetDevice();
 	DeviceContext->CopyResource(ResultTextureArray, OutputTextureArray);
 
-	DirectX::ScratchImage Image;
-	// 내부적으로 InTexture를 Staging으로 변환한다.
-	HRESULT Hr = DirectX::CaptureTexture(Device, DeviceContext, ResultTextureArray, Image);
-	CHECK(SUCCEEDED(Hr));
 	for (UINT slice = 0 ; slice < ArraySize ; slice++)
 	{
-		wstring FileName = W_TEXTURE_PATH + InFileName + L"_" + to_wstring(slice) + L".png";
-		Hr = DirectX::SaveToWICFile(
-			*(Image.GetImage(0,0,slice)),
-			DirectX::WIC_FLAGS_NONE,
-			DirectX::GetWICCodec(DirectX::WIC_CODEC_PNG),
-			FileName.c_str()
-		);
-		CHECK(SUCCEEDED(Hr));
+		wstring FileName = InFileName + L"_" + to_wstring(slice);
+		Helper::SaveTextureAsFile(ResultTextureArray, FileName, slice);
 	}
 }
 
-void RWTexture2DArray::CreateOutputTextureAndUAV()
+Vector2D RWTexture2DArray::GetSize() const
+{
+	return {static_cast<float>(Width), static_cast<float>(Height)};
+}
+
+void RWTexture2DArray::CreateOutputTexture()
 {
 	ID3D11Device * Device =  D3D::Get()->GetDevice();
 	D3D11_TEXTURE2D_DESC RWTexture2DArrayDesc;
@@ -147,7 +130,12 @@ void RWTexture2DArray::CreateOutputTextureAndUAV()
 
 	HRESULT Hr = Device->CreateTexture2D(&RWTexture2DArrayDesc, nullptr, &OutputTextureArray);
 	CHECK(SUCCEEDED(Hr));
+}
 
+void RWTexture2DArray::CreatUAV()
+{
+	ID3D11Device * Device =  D3D::Get()->GetDevice();
+	
 	D3D11_UNORDERED_ACCESS_VIEW_DESC UAVDesc;
 	ZeroMemory(&UAVDesc, sizeof(UAVDesc));
 	UAVDesc.Format = TextureFormat;
@@ -155,9 +143,26 @@ void RWTexture2DArray::CreateOutputTextureAndUAV()
 	UAVDesc.Texture2DArray.ArraySize = ArraySize;
 	UAVDesc.Texture2DArray.MipSlice = 0;
 	UAVDesc.Texture2DArray.FirstArraySlice = 0;
-	Hr = Device->CreateUnorderedAccessView(OutputTextureArray, &UAVDesc, &UAV);
+	HRESULT Hr = Device->CreateUnorderedAccessView(OutputTextureArray, &UAVDesc, &UAV);
 	CHECK(SUCCEEDED(Hr));
 }
+
+void RWTexture2DArray::CreatSRV()
+{
+	ID3D11Device * Device =  D3D::Get()->GetDevice();
+
+	SAFE_RELEASE(SRV);
+	D3D11_SHADER_RESOURCE_VIEW_DESC SRVDesc;
+	ZeroMemory(&SRVDesc, sizeof(SRVDesc));
+	SRVDesc.Format = TextureFormat;
+	SRVDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DARRAY;
+	SRVDesc.Texture2DArray.FirstArraySlice = 0;
+	SRVDesc.Texture2DArray.ArraySize = ArraySize;
+	SRVDesc.Texture2DArray.MipLevels = 1;
+	const HRESULT Hr = Device->CreateShaderResourceView(OutputTextureArray, &SRVDesc, &SRV);
+	CHECK(SUCCEEDED(Hr));
+}
+
 
 void RWTexture2DArray::CreateResultTexture()
 {

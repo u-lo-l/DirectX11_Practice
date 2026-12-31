@@ -2,22 +2,10 @@
 #include "Pch.h"
 #include "Main.h"
 
-#include "Execute/028_InstancingDemo/InstancingDemo.h"
+#include <thread>
+
 #include "Execute/CharacterMoveDemo/CharacterMoveDemo.h"
-#include "Execute/CharacterMoveDemo/DelaunayTriangleDemo.h"
-#include "Execute/DisplacementMappingDemo/BasicTessellationDemo.h"
-#include "Execute/DisplacementMappingDemo/DisplacementMappingDemo.h"
-#include "Execute/DisplacementMappingDemo/PNTriangleDemo.h"
-#include "Execute/LandscapeDemo/CellDemo.h"
-#include "Execute/LandscapeDemo/LandScapeDemo.h"
-#include "Execute/LODDemo/TerrainTessellationDemo.h"
-#include "Execute/OceanDemo/FoamDemo.h"
-#include "Execute/OceanDemo/GaussianRandomDemo.h"
-#include "Execute/OceanDemo/OceanDemo.h"
-#include "Execute/OceanDemo/PhilipsSpectrumDemo.h"
-#include "Execute/OceanDemo/TextureTransposeDemo.h"
 #include "Systems/Window.h"
-#include "Execute/Shadow/ShadowDemo.h"
 
 void Main::Initialize()
 {
@@ -32,8 +20,9 @@ void Main::Initialize()
 	// PUSH_MAIN(sdt::FoamDemo);
 	// PUSH_MAIN(sdt::CellDemo);
 	// PUSH_MAIN(sdt::LandScapeDemo);
-	// PUSH_MAIN(sdt::CharacterMoveDemo);
-	PUSH_MAIN(DelaunayTriangleDemo);
+	PUSH_MAIN(sdt::CharacterMoveDemo);
+	// PUSH_MAIN(DelaunayTriangleDemo);
+	// PUSH_MAIN(ImGuiDemo);
 }
 
 
@@ -79,19 +68,20 @@ void Main::Push(IExecutable* Executable)
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd)
 {
-	D3DDesc desc;
-	desc.AppName = L"D3D Game";
-	desc.Instance = hInstance;
-	desc.Handle = nullptr;
-	desc.Width = 1280;
-	desc.Height = 720;
-	desc.Background = Color(0.3f, 0.3f, 0.3f, 1.0f);
-
+	const D3DDesc desc {
+		L"DirectX11 Practice",
+		hInstance,
+		nullptr,
+		1280,
+		720,
+		Color(0.3f, 0.3f, 0.3f, 1.0f)
+	};
 	D3D::SetDesc(desc);
 
-	// ReSharper disable once CppUseAuto
 	Main * main = new Main();
-	const WPARAM wParam = Window::Run(main);
+	const int wParam = static_cast<int>(Window::Run(main));
+
 	SAFE_DELETE(main)
-	return static_cast<int>(wParam);
+
+	return wParam;
 }

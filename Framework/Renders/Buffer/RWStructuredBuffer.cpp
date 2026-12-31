@@ -2,7 +2,7 @@
 
 RWStructuredBuffer::RWStructuredBuffer
 (
-	UINT TargetShaderType,
+	ShaderType TargetShaderType,
 	int RegisterIndex,
 	void* InData,
 	UINT InCount,
@@ -17,6 +17,7 @@ RWStructuredBuffer::RWStructuredBuffer
 	Stride = InStride;
 
 	CreateUAV();
+	CreateSRV();
 	CreateResultBuffer();
 }
 
@@ -27,42 +28,45 @@ RWStructuredBuffer::~RWStructuredBuffer()
 	SAFE_RELEASE(UAV);
 }
 
-void RWStructuredBuffer::BindToGPUAsUAV(UINT SlotNum) const
-{
-	if (!!UAV)
-		D3D::Get()->GetDeviceContext()->CSSetUnorderedAccessViews(SlotNum,1,&UAV,nullptr);
-}
+// void RWStructuredBuffer::BindToGPUAsUAV(UINT SlotNum) const
+// {
+// 	if (!UAV)
+// 		return;
+// 	D3D::Get()->GetDeviceContext()->CSSetUnorderedAccessViews(SlotNum, 1, &UAV,nullptr);
+// }
 
 void RWStructuredBuffer::BindToGPUAsSRV(UINT SlotNum) const
 {
 	if (!SRV)
 		return ;
 	D3D::Get()->GetDeviceContext()->CSSetShaderResources(SlotNum, 1, &SRV);
-
 }
 
-void RWStructuredBuffer::BindToGPUAsSRV(UINT SlotNum, UINT InShaderType) const
+void RWStructuredBuffer::BindToGPUAsSRV(const UINT SlotNum, const ShaderType InShaderType) const
 {
 	if (!SRV)
 		return ;
-	if(InShaderType & static_cast<UINT>(ShaderType::VertexShader))
+	if(InShaderType & ShaderType::VertexShader)
 		D3D::Get()->GetDeviceContext()->VSSetShaderResources(SlotNum, 1, &SRV);
-	if(InShaderType & static_cast<UINT>(ShaderType::PixelShader))
+	if(InShaderType & ShaderType::PixelShader)
 		D3D::Get()->GetDeviceContext()->PSSetShaderResources(SlotNum, 1, &SRV);
-	if(InShaderType & static_cast<UINT>(ShaderType::HullShader))
+	if(InShaderType & ShaderType::HullShader)
 		D3D::Get()->GetDeviceContext()->HSSetShaderResources(SlotNum, 1, &SRV);
-	if(InShaderType & static_cast<UINT>(ShaderType::DomainShader))
+	if(InShaderType & ShaderType::DomainShader)
 		D3D::Get()->GetDeviceContext()->DSSetShaderResources(SlotNum, 1, &SRV);
-	if(InShaderType & static_cast<UINT>(ShaderType::ComputeShader))
+	if(InShaderType & ShaderType::GeometryShader)
+		D3D::Get()->GetDeviceContext()->GSSetShaderResources(SlotNum, 1, &SRV);
+	if(InShaderType & ShaderType::ComputeShader)
 		D3D::Get()->GetDeviceContext()->CSSetShaderResources(SlotNum, 1, &SRV);
 }
 
-void RWStructuredBuffer::UpdateSRV()
+void RWStructuredBuffer::CreateSRV()
 {
 	ID3D11Device * Device =  D3D::Get()->GetDevice();
 
 	SAFE_RELEASE(SRV);
 	D3D11_SHADER_RESOURCE_VIEW_DESC SRVDesc;
+	ZeroMemory(&SRVDesc, sizeof(SRVDesc));
 	SRVDesc.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
 	SRVDesc.Format = DXGI_FORMAT_UNKNOWN; // StructuredBuffer일 땐 UNKNOWN
 	SRVDesc.Buffer.FirstElement = 0;
@@ -114,7 +118,7 @@ void RWStructuredBuffer::CreateUAV()
 	UAVDesc.Buffer.NumElements = Count;
 	CHECK(Device->CreateUnorderedAccessView(Buffer, &UAVDesc, &UAV) >= 0);
 
-	UpdateSRV();
+	CreateSRV();
 }
 
 void RWStructuredBuffer::CreateResultBuffer()
@@ -136,4 +140,5 @@ void RWStructuredBuffer::CreateResultBuffer()
 
 void RWStructuredBuffer::BindToGPU()
 {
+	ASSERT(false, "DELETED");
 }

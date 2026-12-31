@@ -5,8 +5,8 @@ Camera::Camera()
 {
 	Tf = new Transform();
 	Proj = new Perspective(
-		D3D::GetDesc().Width,
-		D3D::GetDesc().Height,
+		D3D::GetDesc().WindowWidth,
+		D3D::GetDesc().WindowHeight,
 		0.1f,
 		10000.f,
 		Math::ToRadians(50.0f)
@@ -90,6 +90,11 @@ const Vector& Camera::GetPosition() const
 	return Tf->GetWorldPosition();
 }
 
+Matrix Camera::GetWorldMatrix() const
+{
+	return Tf->GetWorldMatrix();
+}
+
 Matrix Camera::GetViewMatrix() const
 {
 	return Matrix::Invert(Tf->GetMatrix(), true);
@@ -98,6 +103,11 @@ Matrix Camera::GetViewMatrix() const
 Matrix Camera::GetProjectionMatrix() const
 {
 	return Proj->GetMatrix();
+}
+
+Matrix Camera::GetViewProjectionMatrix() const
+{
+	return GetViewMatrix() * GetProjectionMatrix();
 }
 
 void Camera::SetPosition(float X, float Y, float Z) const
@@ -183,6 +193,11 @@ Vector Camera::GetRight() const
 Vector Camera::GetUp() const
 {
 	return Tf->GetUp();
+}
+
+float Camera::GetScreenDistance() const
+{
+	return D3D::GetDesc().WindowHeight * 0.5f * GetProjectionMatrix().M22;
 }
 
 Vector Camera::At() const

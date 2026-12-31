@@ -5,6 +5,29 @@ D3D * D3D::Instance = nullptr;
 
 D3DDesc D3D::D3dDesc = D3DDesc();
 
+D3DDesc::D3DDesc()
+: Instance(nullptr), Handle(nullptr), WindowWidth(0), WindowHeight(0), WindowDiagonal(0)
+{
+}
+
+D3DDesc::D3DDesc
+(
+	const wstring & InAppName,
+	HINSTANCE InInstance,
+	HWND InWindowHandle,
+	float WindowWidth,
+	float WindowHeight,
+	const Color& Background
+)
+: AppName(InAppName)
+, Instance(InInstance)
+, Handle(InWindowHandle)
+, WindowWidth(WindowWidth)
+, WindowHeight(WindowHeight)
+, WindowDiagonal(sqrt(WindowWidth * WindowWidth + WindowHeight + WindowHeight))
+, Background(Background)
+{ }
+
 D3D * D3D::Get()
 {
 	assert(Instance != nullptr);
@@ -45,7 +68,7 @@ void D3D::ClearDepthStencilView() const
 void D3D::Present() const
 {
 	HRESULT hr = SwapChain->Present(0, 0);
-	CHECK(hr >= 0);
+	CHECK(SUCCEEDED(hr));
 }
 
 void D3D::ResizeScreen( float InWidth, float InHeight )
@@ -54,18 +77,21 @@ void D3D::ResizeScreen( float InWidth, float InHeight )
 	{
 		return;
 	}
-	D3dDesc.Width = InWidth;
-	D3dDesc.Height = InHeight;
+	D3dDesc.WindowWidth = InWidth;
+	D3dDesc.WindowHeight = InHeight;
+	D3dDesc.WindowDiagonal = sqrt(D3dDesc.WindowWidth * D3dDesc.WindowWidth + D3dDesc.WindowHeight * D3dDesc.WindowHeight);
 
 	SAFE_RELEASE(RenderTargetView);
 
-	const HRESULT Hr = SwapChain->ResizeBuffers(0, static_cast<UINT>(InWidth), static_cast<UINT>(InHeight), DXGI_FORMAT_UNKNOWN, 0);
+	const HRESULT Hr = SwapChain->ResizeBuffers(0, static_cast<UINT>(D3dDesc.WindowWidth), static_cast<UINT>(D3dDesc.WindowHeight), DXGI_FORMAT_UNKNOWN, 0);
 	CHECK(Hr >= 0);
 
 	CreateRTV();
 	CreateDSV();
 	SetRenderTarget();
 }
+
+
 
 D3D::D3D()
 {
@@ -77,9 +103,11 @@ D3D::D3D()
 
 D3D::~D3D()
 {
-	SAFE_RELEASE(DSVTexture);
+	SAFE_RELEASE(DepthTexture);
+	
 	SAFE_RELEASE(RenderTargetView);
 	SAFE_RELEASE(DepthStencilView);
+	
 	SAFE_RELEASE(DeviceContext);
 	SAFE_RELEASE(Device);
 	SAFE_RELEASE(SwapChain);
@@ -93,8 +121,8 @@ void D3D::CreateDeviceAndContext()
 		DXGI_MODE_DESC Desc;
 		ZeroMemory(&Desc, sizeof(DXGI_MODE_DESC));
 
-		Desc.Width = static_cast<UINT>(D3dDesc.Width);
-		Desc.Height = static_cast<UINT>(D3dDesc.Height);
+		Desc.Width = static_cast<UINT>(D3dDesc.WindowWidth);
+		Desc.Height = static_cast<UINT>(D3dDesc.WindowHeight);
 		Desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 		Desc.ScanlineOrdering = DXGI_MODE_SCANLINE_ORDER_UNSPECIFIED;
 		Desc.Scaling = DXGI_MODE_SCALING_UNSPECIFIED;
@@ -139,8 +167,11 @@ void D3D::CreateDeviceAndContext()
 
 void D3D::CreateRTV()
 {
+	SAFE_RELEASE(RenderTargetView);
+	
 	ID3D11Texture2D * BackBuffer;
-	HRESULT Hr = SwapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void **>(&BackBuffer));
+	void ** const BackBufferRef = reinterpret_cast<void **>(&BackBuffer);
+	HRESULT Hr = SwapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), BackBufferRef);
 	ASSERT(Hr >= 0, "Back Buffer Failed")
 
 	Hr = Device->CreateRenderTargetView(BackBuffer, nullptr, &RenderTargetView);
@@ -151,10 +182,12 @@ void D3D::CreateRTV()
 
 void D3D::CreateDSV()
 {
+	SAFE_RELEASE(DepthStencilView);
+	
 	D3D11_TEXTURE2D_DESC DepthStencilBufferDecs;
 	ZeroMemory(&DepthStencilBufferDecs, sizeof(DepthStencilBufferDecs));
-	DepthStencilBufferDecs.Width = static_cast<UINT>(D3dDesc.Width);
-	DepthStencilBufferDecs.Height = static_cast<UINT>(D3dDesc.Height);
+	DepthStencilBufferDecs.Width = static_cast<UINT>(D3dDesc.WindowWidth);
+	DepthStencilBufferDecs.Height = static_cast<UINT>(D3dDesc.WindowHeight);
 	DepthStencilBufferDecs.MipLevels = 1;
 	DepthStencilBufferDecs.ArraySize = 1;
 	// DepthStencilBufferDecs.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
@@ -165,17 +198,22 @@ void D3D::CreateDSV()
 	DepthStencilBufferDecs.BindFlags = D3D11_BIND_DEPTH_STENCIL;
 	DepthStencilBufferDecs.CPUAccessFlags = 0;
 	DepthStencilBufferDecs.MiscFlags = 0;
-	CHECK(Device->CreateTexture2D(&DepthStencilBufferDecs, nullptr, &DSVTexture)>= 0);
+	CHECK(Device->CreateTexture2D(&DepthStencilBufferDecs, nullptr, &DepthTexture)>= 0);
 
 	D3D11_DEPTH_STENCIL_VIEW_DESC DepthStencilViewDesc;
 	ZeroMemory(&DepthStencilViewDesc, sizeof(DepthStencilViewDesc));
 	DepthStencilViewDesc.Format = DepthStencilBufferDecs.Format;
 	DepthStencilViewDesc.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
 	DepthStencilViewDesc.Texture2D.MipSlice = 0;
-	CHECK(Device->CreateDepthStencilView(DSVTexture, &DepthStencilViewDesc, &DepthStencilView) >= 0);
+	CHECK(Device->CreateDepthStencilView(DepthTexture, &DepthStencilViewDesc, &DepthStencilView) >= 0);
 }
 
 void D3D::SetRenderTarget() const
 {
 	DeviceContext->OMSetRenderTargets(1, &RenderTargetView, DepthStencilView);
+}
+
+ID3D11RenderTargetView * D3D::GetRenderTarget() const
+{
+	return RenderTargetView;
 }
